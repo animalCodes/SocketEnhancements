@@ -21,9 +21,12 @@ import java.io.File;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.plugin.ServicesManager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.ServicePriority;
+import org.bukkit.plugin.ServicesManager;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import net.wandermc.socketenhancements.binding.OrbOfBindingManager;
 import net.wandermc.socketenhancements.commands.*;
@@ -33,13 +36,16 @@ import net.wandermc.socketenhancements.item.EnhancedItemForge;
 /**
  * SocketEnhancements: a gear enhancement plugin for PaperMC servers.
  */
-public class SocketEnhancements extends JavaPlugin {
+public class SocketEnhancements extends JavaPlugin implements Listener {
     private EnhancementManager enhancementManager;
     private EnhancedItemForge enhancedItemForge;
 
     private OrbOfBindingManager orbOfBindingManager;
     private EnhancementTableManager enhancementTableManager;
     private EnhancementGemManager enhancementGemManager;
+
+    // Stored here so `postLoadSetup()` can access it.
+    private YamlConfiguration enhancementsConfig;
 
     public void onEnable() {
         File socketsFile = new File(getDataFolder(), "sockets.yml");
@@ -51,8 +57,8 @@ public class SocketEnhancements extends JavaPlugin {
         File enhancementsFile = new File(getDataFolder(), "enhancements.yml");
         if (!enhancementsFile.exists())
             saveResource("enhancements.yml", false);
-        YamlConfiguration enhancementsConfig = YamlConfiguration
-            .loadConfiguration(enhancementsFile);
+        this.enhancementsConfig = YamlConfiguration.loadConfiguration(
+            enhancementsFile);
 
         this.enhancementManager = new EnhancementManager(this,
             new EmptySocket(socketsConfig));
@@ -65,11 +71,11 @@ public class SocketEnhancements extends JavaPlugin {
         servicesManager.register(EnhancedItemForge.class, enhancedItemForge,
             this, ServicePriority.Highest);
 
-        registerEnhancements(nsConfig(enhancementsConfig
-            .getConfigurationSection("enhancements")));
-
         getCommand("sea").setExecutor(
             new SeaCommand(enhancementManager, enhancedItemForge));
+
+        registerEnhancements(nsConfig(enhancementsConfig
+            .getConfigurationSection("enhancements")));
 
         ConfigurationSection orbsConfig = nsConfig(socketsConfig
             .getConfigurationSection("orbs_of_binding"));
@@ -77,17 +83,30 @@ public class SocketEnhancements extends JavaPlugin {
             this.orbOfBindingManager = new OrbOfBindingManager(this,
                 enhancedItemForge, orbsConfig);
 
-        ConfigurationSection tablesConfig = nsConfig(enhancementsConfig
-            .getConfigurationSection("enhancement_tables"));
-        if (tablesConfig.getBoolean("enabled", true))
-            this.enhancementTableManager = new EnhancementTableManager(this,
-                enhancementManager, enhancedItemForge, tablesConfig);
-
         ConfigurationSection gemConfig = nsConfig(enhancementsConfig
             .getConfigurationSection("enhancement_gems"));
         if (gemConfig.getBoolean("enabled", true))
             this.enhancementGemManager = new EnhancementGemManager(this,
                 enhancedItemForge, gemConfig);
+
+        getServer().getPluginManager().registerEvents(this, this);
+    }
+
+    /**
+     * Setup tasks that must be run after other plugins have loaded.
+     *
+     * @param event The event.
+     */
+    @EventHandler
+    public void postLoadSetup(ServerLoadEvent event) {
+        // Enhancement tables must be setup after dependent plugins have loaded,
+        // otherwise any enhancements they register with the enhancement manager
+        // will not be added to its pools.
+        ConfigurationSection tablesConfig = nsConfig(enhancementsConfig
+            .getConfigurationSection("enhancement_tables"));
+        if (tablesConfig.getBoolean("enabled", true))
+            this.enhancementTableManager = new EnhancementTableManager(this,
+                enhancementManager, enhancedItemForge, tablesConfig);
     }
 
     /**
