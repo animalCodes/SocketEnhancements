@@ -153,6 +153,14 @@ enhancements:
     experience_cost: 32
     # Amount to damage pickaxe by on use.
     damage_cost: 12
+    # Configuration for Bedrock Fragments.
+    fragments:
+      # Whether Bedrock Fragments may drop on use.
+      enabled: true
+      # The Material type of Fragments.
+      material: ECHO_SHARD
+      # The chance for fragments to drop.
+      drop_chance: 0.6
 
   grapple:
     enabled: true

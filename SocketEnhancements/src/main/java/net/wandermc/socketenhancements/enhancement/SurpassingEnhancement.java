@@ -24,11 +24,14 @@ import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.tag.DamageTypeTags;
 
 import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 
@@ -55,31 +58,32 @@ public class SurpassingEnhancement implements ActiveEnhancement {
         MiniMessage.miniMessage().deserialize(
             "<!italic><white><<black><shadow:grey>Surpassing<white>>");
 
+    private static final TextComponent FRAGMENT_NAME = (TextComponent)
+        MiniMessage.miniMessage().deserialize(
+            "<!italic><aqua>Bedrock Fragment");
+
     private static final ItemStack bedrock = new ItemStack(Material.BEDROCK);
+
+    private final EnhancedItemForge forge;
+
+    private final ItemStack fragment;
 
     private final CostExperiencePoints experienceCost;
     private final CostItemDamage damageCost;
 
     private final boolean singleUse;
 
-    private final EnhancedItemForge forge;
-
-    /*
-    // Yeah turns out 'Bedrock Fragments' are quite overpowered, so remove
-    // them for now but retain most of the code so it can be reused when I
-    // figure out something more balanced.
-
-    private static final TextComponent FRAGMENT_NAME = (TextComponent)
-        MiniMessage.miniMessage().deserialize(
-            "<!italic><aqua>Bedrock Fragment");
+    // Configuration values for Bedrock Fragments
+    private final boolean fragmentsEnabled;
+    private final Material fragmentType;
+    private final double dropChance;
 
     /**
      * Create a Bedrock Fragment.
      *
      * @param mat Material type of fragment.
-     * @return A Bedrock fragment
+     * @return A Bedrock fragment.
      */
-    /*
     private static ItemStack createFragment(Material mat) {
         ItemStack fragment = new ItemStack(mat);
 
@@ -147,6 +151,10 @@ public class SurpassingEnhancement implements ActiveEnhancement {
      * single_use: true
      * experience_cost: 32
      * damage_cost: 12
+     * fragments:
+     *   enabled: true
+     *   material: "ECHO_SHARD"
+     *   drop_chance: 0.6
      *
      * @param forge The current EnhancedItemForge.
      * @param config Configuration options.
@@ -168,6 +176,28 @@ public class SurpassingEnhancement implements ActiveEnhancement {
             damage = 12;
 
         this.damageCost = new CostItemDamage(damage, true);
+
+        // Fragments
+        ConfigurationSection fragmentConfig = config
+            .getConfigurationSection("fragments");
+        if (fragmentConfig == null)
+            fragmentConfig = new YamlConfiguration();
+
+        this.fragmentsEnabled = fragmentConfig.getBoolean("enabled", true);
+
+        Material type = Material.getMaterial(fragmentConfig
+            .getString("material", "ECHO_SHARD"));
+        if (type == null || type == Material.AIR)
+            type = Material.ECHO_SHARD;
+
+        this.fragmentType = type;
+        this.fragment = createFragment(fragmentType);
+
+        double chance = fragmentConfig.getDouble("drop_chance", 0.6);
+        if (chance <= 0)
+            chance = 0.6;
+
+        this.dropChance = chance;
     }
 
     @EventHandler(ignoreCancelled=true)
@@ -192,6 +222,10 @@ public class SurpassingEnhancement implements ActiveEnhancement {
                 Sound.ENTITY_WARDEN_ROAR, SoundCategory.NEUTRAL, 2, 5);
             block.getWorld().spawnParticle(Particle.ITEM, block.getLocation(),
                 12, bedrock);
+
+            if (fragmentsEnabled && roll(dropChance))
+                block.getWorld().dropItemNaturally(block.getLocation(),
+                    fragment);
 
             if (singleUse) {
                 EnhancedItem enhancedPickaxe = forge.create(pickaxe);
