@@ -197,7 +197,8 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
             .getConfigurationSection("surpassing"));
         if (surpassingConfig.getBoolean("enabled", true))
             enhancementManager.register(
-                new SurpassingEnhancement(enhancedItemForge, surpassingConfig));
+                new SurpassingEnhancement(this, enhancedItemForge,
+                    surpassingConfig));
 
         ConfigurationSection grappleConfig = nsConfig(config
             .getConfigurationSection("grapple"));

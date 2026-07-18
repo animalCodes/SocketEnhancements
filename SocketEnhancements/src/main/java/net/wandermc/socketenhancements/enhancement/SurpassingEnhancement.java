@@ -44,6 +44,8 @@ import net.wandermc.socketenhancements.item.EnhancedItemForge.EnhancedItem;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
 import net.wandermc.socketenhancements.util.cost.CostExperiencePoints;
 import net.wandermc.socketenhancements.util.cost.CostItemDamage;
+import net.wandermc.socketenhancements.util.event.BlockableAction;
+import net.wandermc.socketenhancements.util.event.ItemEventBlocker;
 
 import static net.wandermc.socketenhancements.util.Dice.roll;
 
@@ -65,6 +67,7 @@ public class SurpassingEnhancement implements ActiveEnhancement {
     private static final ItemStack bedrock = new ItemStack(Material.BEDROCK);
 
     private final EnhancedItemForge forge;
+    private final ItemEventBlocker eventBlocker;
 
     private final ItemStack fragment;
 
@@ -156,11 +159,12 @@ public class SurpassingEnhancement implements ActiveEnhancement {
      *   material: "ECHO_SHARD"
      *   drop_chance: 0.6
      *
+     * @param plugin The plugin this is running under.
      * @param forge The current EnhancedItemForge.
      * @param config Configuration options.
      */
-    public SurpassingEnhancement(EnhancedItemForge forge, ConfigurationSection
-        config) {
+    public SurpassingEnhancement(JavaPlugin plugin, EnhancedItemForge forge,
+        ConfigurationSection config) {
         this.forge = forge;
 
         this.singleUse = config.getBoolean("single_use", true);
@@ -192,6 +196,11 @@ public class SurpassingEnhancement implements ActiveEnhancement {
 
         this.fragmentType = type;
         this.fragment = createFragment(fragmentType);
+
+        BlockableAction[] a = {};
+        this.eventBlocker = new ItemEventBlocker(plugin,
+            item -> isFragment(item),
+            BlockableAction.getValidActions(this.fragmentType).toArray(a));
 
         double chance = fragmentConfig.getDouble("drop_chance", 0.6);
         if (chance <= 0)
@@ -236,6 +245,16 @@ public class SurpassingEnhancement implements ActiveEnhancement {
             experienceCost.take(player);
             damageCost.take(pickaxe);
         }
+    }
+
+    /**
+     * Whether `item` is a Bedrock Fragment.
+     *
+     * @param item The item to check.
+     * @return Whether it is a Fragment.
+     */
+    public boolean isFragment(ItemStack item) {
+        return item.isSimilar(fragment);
     }
 
     public String name() {
