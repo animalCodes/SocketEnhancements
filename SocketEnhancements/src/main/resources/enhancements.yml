@@ -144,6 +144,14 @@ enhancements:
     enabled: true
     # Number of experience points to take from player on use.
     cost_amount: 8
+    # Configuration for Void Essence.
+    essence:
+      # Whether Void Essence may drop when 'rebounding' from void damage.
+      enabled: true
+      # Material type of Void Essence items.
+      material: SCULK_VEIN
+      # Chance for Essence to drop (be given to player).
+      drop_chance: 0.2
 
   surpassing:
     enabled: true

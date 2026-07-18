@@ -20,6 +20,7 @@ package net.wandermc.socketenhancements.enhancement;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -27,6 +28,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -39,6 +41,8 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.wandermc.socketenhancements.item.EnhancedItemForge.EnhancedItem;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
 import net.wandermc.socketenhancements.util.cost.CostExperiencePoints;
+
+import static net.wandermc.socketenhancements.util.Dice.roll;
 
 /**
  * Rebound enhancement.
@@ -59,6 +63,31 @@ public class ReboundEnhancement implements ActiveEnhancement {
     private static final PotionEffect slowFallPotion = new PotionEffect(
         PotionEffectType.SLOW_FALLING, 5, 1, false, false, false);
 
+    private static final TextComponent ESSENCE_NAME = (TextComponent)
+        MiniMessage.miniMessage().deserialize(
+            "<!italic><aqua>Void Essence");
+
+    /**
+     * Create a Void Essence item.
+     *
+     * @param mat Material type of the item.
+     * @return Some essence.
+     */
+    private static ItemStack createEssence(Material mat) {
+        ItemStack essence = new ItemStack(mat);
+
+        ItemMeta meta = essence.getItemMeta();
+        meta.displayName(ESSENCE_NAME);
+        essence.setItemMeta(meta);
+
+        return essence;
+    }
+
+    private final ItemStack essence;
+
+    private final boolean essenceEnabled;
+    private final double essenceDropChance;
+
     private final EnhancedItemForge forge;
 
     private final CostExperiencePoints cost;
@@ -68,6 +97,10 @@ public class ReboundEnhancement implements ActiveEnhancement {
      *
      * `config` defaults:
      * cost_amount: 8
+     * essence:
+     *   enabled: true
+     *   material: "SCULK_VEIN"
+     *   drop_chance: 0.2
      *
      * @param forge The current EnhancedItemForge.
      * @param config Configuration options.
@@ -77,6 +110,26 @@ public class ReboundEnhancement implements ActiveEnhancement {
         this.forge = forge;
 
         this.cost = new CostExperiencePoints(config.getInt("cost_amount", 8));
+
+        ConfigurationSection essenceConfig = config
+            .getConfigurationSection("essence");
+        if (essenceConfig == null)
+            essenceConfig = new YamlConfiguration();
+
+        this.essenceEnabled = essenceConfig.getBoolean("enabled", true);
+
+        Material essenceType = Material.getMaterial(essenceConfig
+            .getString("material", "SCULK_VEIN"));
+        if (essenceType == null || essenceType == Material.AIR)
+            essenceType = Material.SCULK_VEIN;
+
+        this.essence = createEssence(essenceType);
+
+        double dropChance = essenceConfig.getDouble("drop_chance", 0.2);
+        if (dropChance <= 0)
+            dropChance = 0.2;
+
+        this.essenceDropChance = dropChance;
     }
 
     @EventHandler(ignoreCancelled=true)
@@ -114,6 +167,10 @@ public class ReboundEnhancement implements ActiveEnhancement {
                     EntityType.BREEZE_WIND_CHARGE);
 
             windCharge.explode();
+
+            if (context.getCause() == DamageCause.VOID &&
+                essenceEnabled && roll(essenceDropChance))
+                player.give(essence);
 
             cost.take(player);
         }
