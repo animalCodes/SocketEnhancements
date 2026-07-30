@@ -200,3 +200,14 @@ enhancements:
     # Number of points to gain.
     # Cannot be < 0.
     points: 4
+
+adamantine_relics:
+  # Whether Adamantine Relics can be applied to items.
+  # Note that the Rebound and Surpassing enhancements must also be enabled.
+  enabled: true
+  # Whether Adamantine Relics can be crafted.
+  craftable: true
+  # Material type of Adamantine Relics
+  material: NETHER_STAR
+  # Chance for Charged Membrane to drop when a Phantom is struck by lightning.
+  membrane_drop_chance: 0.8

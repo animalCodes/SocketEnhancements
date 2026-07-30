@@ -32,6 +32,7 @@ import net.wandermc.socketenhancements.binding.OrbOfBindingManager;
 import net.wandermc.socketenhancements.commands.*;
 import net.wandermc.socketenhancements.enhancement.*;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
+import net.wandermc.socketenhancements.manager.*;
 
 /**
  * SocketEnhancements: a gear enhancement plugin for PaperMC servers.
@@ -43,6 +44,7 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
     private OrbOfBindingManager orbOfBindingManager;
     private EnhancementTableManager enhancementTableManager;
     private EnhancementGemManager enhancementGemManager;
+    private AdamantineRelicManager adamantineRelicManager;
 
     // Stored here so `postLoadSetup()` can access it.
     private YamlConfiguration enhancementsConfig;
@@ -75,7 +77,9 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
             new SeaCommand(enhancementManager, enhancedItemForge));
 
         registerEnhancements(nsConfig(enhancementsConfig
-            .getConfigurationSection("enhancements")));
+            .getConfigurationSection("enhancements")),
+                nsConfig(enhancementsConfig
+                .getConfigurationSection("adamantine_relics")));
 
         ConfigurationSection orbsConfig = nsConfig(socketsConfig
             .getConfigurationSection("orbs_of_binding"));
@@ -112,9 +116,11 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
     /**
      * Register all SocketEnhancements core enhancements.
      *
-     * @param config enhancements configuration section.
+     * @param config Enhancements configuration section.
+     * @param relicConfig Adamantine Relics configuration section.
      */
-    private void registerEnhancements(ConfigurationSection config) {
+    private void registerEnhancements(ConfigurationSection config,
+        ConfigurationSection relicConfig) {
         ConfigurationSection protectedConfig = nsConfig(config
             .getConfigurationSection("protected"));
         if (protectedConfig.getBoolean("enabled", true))
@@ -187,18 +193,32 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
             enhancementManager.register(
                 new HarvestingEnhancement(enhancedItemForge, harvestingConfig));
 
+        ReboundEnhancement rebound = null;
+        SurpassingEnhancement surpassing = null;
+
         ConfigurationSection reboundConfig = nsConfig(config
             .getConfigurationSection("rebound"));
-        if (reboundConfig.getBoolean("enabled", true))
-            enhancementManager.register(
-                new ReboundEnhancement(enhancedItemForge, reboundConfig));
+        if (reboundConfig.getBoolean("enabled", true)) {
+            rebound = new ReboundEnhancement(enhancedItemForge, reboundConfig);
+            enhancementManager.register(rebound);
+        }
 
         ConfigurationSection surpassingConfig = nsConfig(config
             .getConfigurationSection("surpassing"));
-        if (surpassingConfig.getBoolean("enabled", true))
-            enhancementManager.register(
-                new SurpassingEnhancement(this, enhancedItemForge,
-                    surpassingConfig));
+        if (surpassingConfig.getBoolean("enabled", true)) {
+            surpassing = new SurpassingEnhancement(this, enhancedItemForge,
+                surpassingConfig);
+            enhancementManager.register(surpassing);
+        }
+
+        // Only setup Adamantine Relics if Rebound and Surpassing are both
+        // enabled.
+        if (rebound != null && surpassing != null) {
+            if (relicConfig.getBoolean("enabled", true)) {
+                this.adamantineRelicManager = new AdamantineRelicManager(this,
+                    enhancedItemForge, rebound, surpassing, relicConfig);
+            }
+        }
 
         ConfigurationSection grappleConfig = nsConfig(config
             .getConfigurationSection("grapple"));

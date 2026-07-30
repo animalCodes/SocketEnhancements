@@ -99,55 +99,6 @@ public class SurpassingEnhancement implements ActiveEnhancement {
     }
 
     /**
-     * Create and register the recipe for adding Bedrock Fragments to items.
-     *
-     * @param plugin The plugin to register the recipe under.
-     * @param fragment Reference Bedrock Fragment.
-     */
-    /*
-    private static void registerRecipe(JavaPlugin plugin, ItemStack fragment) {
-        SmithingTransformRecipe recipe = new SmithingTransformRecipe(
-            new NamespacedKey(plugin, "bedrock_fragment_addition"),
-            new ItemStack(Material.STONE, 1), RecipeChoice.empty(),
-            new RecipeChoice.MaterialChoice(Tag.ITEMS_ENCHANTABLE_DURABILITY),
-            new RecipeChoice.ExactChoice(fragment));
-
-        plugin.getServer().addRecipe(recipe);
-    }
-
-    /**
-     * Make items 'unbreakable' when upgraded with a Bedrock Fragment.
-     * Items must not be unbreakable or Protected.
-     *
-     * @param event The event.
-     */
-    /*
-    @EventHandler(ignoreCancelled=true)
-    public void handleUpgrade(PrepareSmithingEvent event) {
-        ItemStack equipment = event.getInventory().getInputEquipment();
-        ItemStack upgrade = event.getInventory().getInputMineral();
-
-        if (equipment != null && upgrade != null &&
-            upgrade.isSimilar(fragment)) {
-            ItemStack result = equipment.clone();
-
-            ItemMeta meta = result.getItemMeta();
-
-            // Don't apply if item is Protected or already unbreakable
-            if (forge.has(result, "protected") || meta.isUnbreakable()) {
-                event.setResult(new ItemStack(Material.AIR));
-                return;
-            }
-
-            meta.setUnbreakable(true);
-            result.setItemMeta(meta);
-
-            event.setResult(result);
-        }
-    }
-    */
-
-    /**
      * Create a SurpassingEnhancement.
      *
      * `config` defaults:
@@ -245,6 +196,15 @@ public class SurpassingEnhancement implements ActiveEnhancement {
             experienceCost.take(player);
             damageCost.take(pickaxe);
         }
+    }
+
+    /**
+     * Get a reference Bedrock Fragment.
+     *
+     * @return Reference Bedrock Fragment.
+     */
+    public ItemStack getFragment() {
+        return fragment;
     }
 
     /**

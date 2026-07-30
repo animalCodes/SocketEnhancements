@@ -176,6 +176,25 @@ public class ReboundEnhancement implements ActiveEnhancement {
         }
     }
 
+    /**
+     * Get a reference Void Essence ItemStack.
+     *
+     * @return Reference Void Essence.
+     */
+    public ItemStack getEssence() {
+        return essence;
+    }
+
+    /**
+     * Whether `item` is Void Essence.
+     *
+     * @param item The item to check.
+     * @return Whether it is Essence.
+     */
+    public boolean isEssence(ItemStack item) {
+        return item.isSimilar(essence);
+    }
+
     public String name() {
         return "rebound";
     }
