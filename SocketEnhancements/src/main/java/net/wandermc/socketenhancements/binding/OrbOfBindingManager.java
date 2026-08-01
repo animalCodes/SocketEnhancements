@@ -52,6 +52,56 @@ public class OrbOfBindingManager implements Listener {
     private static final TextComponent ORB_OF_BINDING_NAME = (TextComponent)
         MiniMessage.miniMessage().deserialize("<!italic>Orb Of Binding");
 
+    /**
+     * Retrieve the list of ingredients to craft an orb of binding.
+     *
+     * @param config The orbs of binding configuration.
+     * @return Orb ingredients.
+     */
+    private static List<Material> retrieveIngredients(ConfigurationSection
+        config) {
+        ArrayList<Material> ingredients = new ArrayList<Material>();
+
+        for (String ingredient : config.getStringList("ingredients")) {
+            Material material = Material.getMaterial(ingredient);
+            if (material != null && material != Material.AIR)
+                ingredients.add(material);
+
+            if (ingredients.size() >= 9)
+                break;
+        }
+
+        if (ingredients.size() == 0) {
+            ingredients.add(Material.BLAZE_POWDER);
+            ingredients.add(Material.PRISMARINE_SHARD);
+            ingredients.add(Material.CHORUS_FRUIT);
+        }
+
+        return ingredients;
+    }
+
+    /**
+     * Create an Orb of Binding.
+     *
+     * @param type The type of orbs of binding.
+     * @param flammable Whether orbs should be flammable.
+     * @return An Orb of Binding ItemStack.
+     */
+    private static ItemStack createOrbOfBinding(Material type, boolean
+        flammable) {
+        ItemStack orb = new ItemStack(type);
+
+        ItemMeta meta = orb.getItemMeta();
+        meta.displayName(ORB_OF_BINDING_NAME);
+
+        if (!flammable)
+            meta.setDamageResistant(DamageTypeTags.IS_FIRE);
+
+        orb.setItemMeta(meta);
+
+        return orb;
+    }
+
     private final JavaPlugin plugin;
     private final EnhancedItemForge forge;
     private final ItemEventBlocker eventBlocker;
@@ -59,9 +109,6 @@ public class OrbOfBindingManager implements Listener {
     private final ItemStack orbOfBinding;
 
     private final int bonusSockets;
-    private final Material orbOfBindingType;
-    private final List<Material> ingredients;
-    private final boolean flammable;
 
     /**
      * Create an OrbOfBindingManager for `plugin`.
@@ -88,60 +135,31 @@ public class OrbOfBindingManager implements Listener {
             "AIR"));
         if (orbType == null || orbType == Material.AIR)
             orbType = Material.CONDUIT;
-        this.orbOfBindingType = orbType;
 
-        this.ingredients = retrieveIngredients(config);
-
-        this.flammable = config.getBoolean("flammable", false);
-
-        this.orbOfBinding = createOrbOfBinding();
+        this.orbOfBinding = createOrbOfBinding(orbType,
+            config.getBoolean("flammable", false));
 
         BlockableAction[] a = {};
         this.eventBlocker = new ItemEventBlocker(plugin,
             item -> item.isSimilar(this.orbOfBinding),
-            BlockableAction.getValidActions(orbOfBindingType).toArray(a));
+            BlockableAction.getValidActions(orbType).toArray(a));
 
-        registerRecipes(config.getBoolean("craftable", true));
+        registerRecipes(retrieveIngredients(config),
+            config.getBoolean("craftable", true));
 
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-    }
-
-    /**
-     * Retrieve the list of ingredients to craft an orb of binding.
-     *
-     * @param config The orbs of binding configuration.
-     * @return Orb ingredients.
-     */
-    private List<Material> retrieveIngredients(ConfigurationSection config) {
-        ArrayList<Material> ingredients = new ArrayList<Material>();
-
-        for (String ingredient : config.getStringList("ingredients")) {
-            Material material = Material.getMaterial(ingredient);
-            if (material != null && material != Material.AIR)
-                ingredients.add(material);
-
-            if (ingredients.size() >= 9)
-                break;
-        }
-
-        if (ingredients.size() == 0) {
-            ingredients.add(Material.BLAZE_POWDER);
-            ingredients.add(Material.PRISMARINE_SHARD);
-            ingredients.add(Material.CHORUS_FRUIT);
-        }
-
-        ingredients.trimToSize();
-        return ingredients;
     }
 
     /**
      * Create and register the recipes for crafting and applying orbs of
      * binding.
      *
+     * @param ingredients List of ingredients for crafting an orb.
      * @param registerCraft Whether to register the recipe for crafting an orb
      *    of binding.
      */
-    private void registerRecipes(boolean registerCraft) {
+    private void registerRecipes(List<Material> ingredients,
+        boolean registerCraft) {
         if (registerCraft) {
             ShapelessRecipe orbOfBindingRecipe = new ShapelessRecipe(
                 new NamespacedKey(plugin, "orb_of_binding_craft"),
@@ -166,25 +184,6 @@ public class OrbOfBindingManager implements Listener {
         upgradeRecipe.addIngredient(orbOfBinding);
 
         plugin.getServer().addRecipe(upgradeRecipe);
-    }
-
-    /**
-     * Create an Orb of Binding.
-     *
-     * @return An Orb of Binding ItemStack.
-     */
-    private ItemStack createOrbOfBinding() {
-        ItemStack orb = new ItemStack(orbOfBindingType);
-        ItemMeta meta = orb.getItemMeta();
-
-        meta.displayName(ORB_OF_BINDING_NAME);
-
-        if (!flammable)
-            meta.setDamageResistant(DamageTypeTags.IS_FIRE);
-
-        orb.setItemMeta(meta);
-
-        return orb;
     }
 
     /**
