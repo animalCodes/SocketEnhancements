@@ -31,6 +31,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.tag.DamageTypeTags;
 
@@ -83,12 +84,13 @@ public class OrbOfBindingManager implements Listener {
     /**
      * Create an Orb of Binding.
      *
+     * @param key NamespacedKey identifying Orbs of binding.
      * @param type The type of orbs of binding.
      * @param flammable Whether orbs should be flammable.
      * @return An Orb of Binding ItemStack.
      */
-    private static ItemStack createOrbOfBinding(Material type, boolean
-        flammable) {
+    private static ItemStack createOrbOfBinding(NamespacedKey key, Material
+        type, boolean flammable) {
         ItemStack orb = new ItemStack(type);
 
         ItemMeta meta = orb.getItemMeta();
@@ -96,6 +98,9 @@ public class OrbOfBindingManager implements Listener {
 
         if (!flammable)
             meta.setDamageResistant(DamageTypeTags.IS_FIRE);
+
+        meta.getPersistentDataContainer()
+            .set(key, PersistentDataType.BOOLEAN, true);
 
         orb.setItemMeta(meta);
 
@@ -106,6 +111,7 @@ public class OrbOfBindingManager implements Listener {
     private final EnhancedItemForge forge;
     private final ItemEventBlocker eventBlocker;
 
+    private final NamespacedKey orbKey;
     private final ItemStack orbOfBinding;
 
     private final int bonusSockets;
@@ -131,17 +137,19 @@ public class OrbOfBindingManager implements Listener {
 
         this.bonusSockets = config.getInt("bonus_sockets", 0);
 
+        this.orbKey = new NamespacedKey(plugin, "is_orb");
+
         Material orbType = Material.getMaterial(config.getString("material",
             "AIR"));
         if (orbType == null || orbType == Material.AIR)
             orbType = Material.CONDUIT;
 
-        this.orbOfBinding = createOrbOfBinding(orbType,
+        this.orbOfBinding = createOrbOfBinding(orbKey, orbType,
             config.getBoolean("flammable", false));
 
         BlockableAction[] a = {};
         this.eventBlocker = new ItemEventBlocker(plugin,
-            item -> item.isSimilar(this.orbOfBinding),
+            item -> isOrb(item),
             BlockableAction.getValidActions(orbType).toArray(a));
 
         registerRecipes(retrieveIngredients(config),
@@ -181,7 +189,7 @@ public class OrbOfBindingManager implements Listener {
         upgradeRecipe.addIngredient(new RecipeChoice.MaterialChoice(
             forge.enhanceableMaterials().stream().collect(
                 Collectors.toList())));
-        upgradeRecipe.addIngredient(orbOfBinding);
+        upgradeRecipe.addIngredient(orbOfBinding.getType());
 
         plugin.getServer().addRecipe(upgradeRecipe);
     }
@@ -201,10 +209,15 @@ public class OrbOfBindingManager implements Listener {
             if (item == null)
                 continue;
 
-            if (item.isSimilar(orbOfBinding))
+            if (isOrb(item)) {
                 orbs++;
-            else
+            } else if (item.getType() == orbOfBinding.getType()) {
+                // Don't allow items with matching type to be used as orbs
+                event.getInventory().setResult(new ItemStack(Material.AIR));
+                return;
+            } else {
                 itemToUpgrade = forge.create(item.clone());
+            }
         }
 
         if (orbs < 1 || itemToUpgrade == null)
@@ -217,5 +230,24 @@ public class OrbOfBindingManager implements Listener {
         } else {
             event.getInventory().setResult(new ItemStack(Material.AIR));
         }
+    }
+
+    /**
+     * Whether `item` is an Orb of Binding.
+     *
+     * First checks for existence of `this.orbKey`, if this isn't present
+     * compares type and name to reference orb.
+     *
+     * @param item The item to check.
+     * @return Whether it is an Orb.
+     */
+    private boolean isOrb(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(this.orbKey))
+            return true;
+
+        return item.getType() == orbOfBinding.getType()
+            && Component.EQUALS.test(meta.displayName(),
+                orbOfBinding.getItemMeta() .displayName());
     }
 }
