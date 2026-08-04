@@ -62,9 +62,9 @@ public class EnhancementGemManager implements Listener {
 
     private final JavaPlugin plugin;
     private final EnhancedItemForge forge;
-    private final NamespacedKey gemKey;
 
-    private final ItemStack dummyGem;
+    private final NamespacedKey gemKey;
+    private final ItemStack enhancementGem;
 
     private final Material blockType;
     private final Material gemType;
@@ -105,11 +105,11 @@ public class EnhancementGemManager implements Listener {
 
         this.flammable = config.getBoolean("flammable", false);
 
-        this.dummyGem = createGem().itemStack();
+        this.enhancementGem = createGem().itemStack();
 
         BlockableAction[] javaIsDumb = {};
         this.eventBlocker = new ItemEventBlocker(plugin,
-            item -> isEnhancementGem(item),
+            item -> isGem(item),
             BlockableAction.getValidActions(gemType).toArray(javaIsDumb));
 
         registerRecipe();
@@ -148,25 +148,96 @@ public class EnhancementGemManager implements Listener {
     }
 
     /**
-     * Determine whether `item` is an enhancement gem.
-     *
-     * An item is considered an enhancement gem if it has "is_gem" set to true
-     * in its PersistentDataContainer.
-     *
-     * @param item The item to check.
-     * @return Whether `item` is an Enhancement Gem.
+     * Create and register the recipe for applying Enhancement Gems to items.
      */
-    public boolean isEnhancementGem(ItemStack item) {
-        if (item.getType() != gemType || !item.hasItemMeta())
-            return false;
+    private void registerRecipe() {
+        ShapelessRecipe recipe = new ShapelessRecipe(
+                new NamespacedKey(plugin, "enhancement_gem_addition"),
+                new ItemStack(Material.STONE, 1));
 
-        PersistentDataContainer dataContainer = item.getItemMeta()
-            .getPersistentDataContainer();
+        recipe.addIngredient(new RecipeChoice.MaterialChoice(
+                forge.enhanceableMaterials().stream().collect(Collectors.
+                    toList())));
+        recipe.addIngredient(enhancementGem.getType());
 
-        if (dataContainer.has(gemKey))
-            return dataContainer.get(gemKey, PersistentDataType.BOOLEAN);
-        else
-            return false;
+        plugin.getServer().addRecipe(recipe);
+    }
+
+    /**
+     * Convert a bound Enhancement to an Enhancement Gem when interacting with
+     * the appropriate block.
+     *
+     * Default 'interaction' is right-clicking while sneaking.
+     *
+     * @param event The event.
+     */
+    @EventHandler(ignoreCancelled=true)
+    public void handleInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK
+            || event.getClickedBlock().getType() != blockType
+            || !event.getPlayer().isSneaking()
+            || event.getHand() != EquipmentSlot.HAND)
+            return;
+
+        ItemStack item = event.getItem();
+
+        // Don't let players remove enhancements from enhancement gems,
+        // otherwise infinite duplication glitch!
+        if (item == null || isGem(item))
+            return;
+
+        EnhancedItem enhancedItem = forge.create(item);
+        Enhancement enhancement = last(forge.create(item));
+        if (enhancement == null)
+            return;
+
+        ItemStack gem = createGemOfType(enhancement);
+        if (gem.isEmpty())
+            return;
+
+        enhancedItem.remove(enhancement);
+        enhancedItem.update();
+
+        event.getPlayer().getWorld().dropItemNaturally(
+            event.getClickedBlock().getLocation(), gem);
+    }
+
+    /**
+     * Add Enhancements to an item when combined with Enhancement Gems in a
+     * crafting table.
+     *
+     * @param event The event.
+     */
+    @EventHandler(ignoreCancelled=true)
+    public void handleCraft(PrepareItemCraftEvent event) {
+        // Find gems and item to be enhanced in crafting "matrix"
+        ArrayList<Enhancement> enhancements = new ArrayList<>();
+        EnhancedItem itemToEnhance = null;
+        for (ItemStack item : event.getInventory().getMatrix()) {
+            if (item == null)
+                continue;
+
+            if (isGem(item)) {
+                Enhancement enhancement = last(forge.create(item));
+                if (enhancement != null)
+                    enhancements.add(enhancement);
+            } else {
+                itemToEnhance = forge.create(item.clone());
+            }
+        }
+
+        if (enhancements.size() < 1 || itemToEnhance == null)
+            return;
+
+        // If a binding fails, don't allow the player to take the item.
+        for (Enhancement enhancement : enhancements) {
+            if (!itemToEnhance.bind(enhancement)) {
+                event.getInventory().setResult(new ItemStack(Material.AIR));
+                return;
+            }
+        }
+
+        event.getInventory().setResult(itemToEnhance.update());
     }
 
     /**
@@ -182,7 +253,7 @@ public class EnhancementGemManager implements Listener {
      * @param enhancement The Enhancement the gem represents.
      * @return An Enhancement Gem OR an empty ItemStack.
      */
-    public ItemStack createGemOfType(Enhancement enhancement) {
+    private ItemStack createGemOfType(Enhancement enhancement) {
         EnhancedItem enhancedItem = createGem();
 
         if (enhancedItem.checklessBind(enhancement))
@@ -217,96 +288,22 @@ public class EnhancementGemManager implements Listener {
     }
 
     /**
-     * Create and register the recipe for applying Enhancement Gems to items.
-     */
-    private void registerRecipe() {
-        ShapelessRecipe recipe = new ShapelessRecipe(
-                new NamespacedKey(plugin, "enhancement_gem_addition"),
-                new ItemStack(Material.STONE, 1));
-
-        recipe.addIngredient(new RecipeChoice.MaterialChoice(
-                forge.enhanceableMaterials().stream().collect(Collectors.
-                    toList())));
-        recipe.addIngredient(dummyGem.getType());
-
-        plugin.getServer().addRecipe(recipe);
-    }
-
-    /**
-     * Convert a bound Enhancement to an Enhancement Gem when interacting with
-     * the appropriate block.
+     * Whether `item` is an enhancement gem.
      *
-     * Default 'interaction' is right-clicking while sneaking.
+     * First checks for existence of `this.gemKey`, if this isn't present
+     * compares type and name to reference gem.
      *
-     * @param event The event.
+     * @param item The item to check.
+     * @return Whether `item` is an Enhancement Gem.
      */
-    @EventHandler(ignoreCancelled=true)
-    public void handleInteract(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK
-            || event.getClickedBlock().getType() != blockType
-            || !event.getPlayer().isSneaking()
-            || event.getHand() != EquipmentSlot.HAND)
-            return;
+    private boolean isGem(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(gemKey))
+            return true;
 
-        ItemStack item = event.getItem();
-
-        // Don't let players remove enhancements from enhancement gems,
-        // otherwise infinite duplication glitch!
-        if (item == null || isEnhancementGem(item))
-            return;
-
-        EnhancedItem enhancedItem = forge.create(item);
-        Enhancement enhancement = last(forge.create(item));
-        if (enhancement == null)
-            return;
-
-        ItemStack gem = createGemOfType(enhancement);
-        if (gem.isEmpty())
-            return;
-
-        enhancedItem.remove(enhancement);
-        enhancedItem.update();
-
-        event.getPlayer().getWorld().dropItemNaturally(
-            event.getClickedBlock().getLocation(), gem);
-    }
-
-    /**
-     * Add Enhancements to an item when combined with Enhancement Gems in a
-     * crafting table.
-     *
-     * @param event The event.
-     */
-    @EventHandler(ignoreCancelled=true)
-    public void handleCraft(PrepareItemCraftEvent event) {
-        // Find gems and item to be enhanced in crafting "matrix"
-        ArrayList<Enhancement> enhancements = new ArrayList<>();
-        EnhancedItem itemToEnhance = null;
-        for (ItemStack item : event.getInventory().getMatrix()) {
-            if (item == null) // Empty slots are represented by null
-                continue;
-
-            if (isEnhancementGem(item)) {
-                Enhancement enhancement = last(forge.create(item));
-                if (enhancement != null)
-                    enhancements.add(enhancement);
-            } else {
-                itemToEnhance = forge.create(item.clone());
-            }
-        }
-
-        if (enhancements.size() < 1 || itemToEnhance == null)
-            return;
-
-        // If a binding fails, don't allow the player to take the item.
-        for (Enhancement enhancement : enhancements) {
-            if (!itemToEnhance.bind(enhancement)) {
-                event.getInventory().setResult(new ItemStack(Material.AIR));
-                return;
-            }
-        }
-
-        event.getInventory().setResult(itemToEnhance.update());
+        return item.getType() == enhancementGem.getType()
+            && Component.EQUALS.test(meta.displayName(),
+                enhancementGem.getItemMeta() .displayName());
     }
 
     /**
