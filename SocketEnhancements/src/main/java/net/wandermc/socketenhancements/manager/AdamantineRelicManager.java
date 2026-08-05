@@ -248,6 +248,18 @@ public class AdamantineRelicManager implements Listener {
             if (item == null)
                 continue;
 
+            // Don't allow items with matching types to be used as charged
+            // membrane, fragments, or essence.
+            if ((item.getType() == CHARGED_MEMBRANE.getType()
+                    && !item.isSimilar(CHARGED_MEMBRANE))
+                || (item.getType() == surpassingEnhancement.getFragment()
+                    .getType() && !surpassingEnhancement.isFragment(item))
+                || (item.getType() == reboundEnhancement.getEssence()
+                    .getType() && !reboundEnhancement.isEssence(item))) {
+                event.getInventory().setResult(new ItemStack(Material.AIR));
+                return;
+            }
+
             if (item.isSimilar(CHARGED_MEMBRANE)) {
                 if (hasMembrane)
                     return;
