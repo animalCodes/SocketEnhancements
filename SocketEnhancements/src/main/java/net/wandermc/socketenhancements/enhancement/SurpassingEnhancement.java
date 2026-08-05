@@ -19,6 +19,7 @@ package net.wandermc.socketenhancements.enhancement;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -29,6 +30,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.tag.DamageTypeTags;
@@ -37,6 +39,7 @@ import io.papermc.paper.event.block.BlockBreakProgressUpdateEvent;
 
 import static io.papermc.paper.tag.BaseTag.ITEMS_PICKAXES;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
@@ -69,30 +72,34 @@ public class SurpassingEnhancement implements ActiveEnhancement {
     private final EnhancedItemForge forge;
     private final ItemEventBlocker eventBlocker;
 
+    private final NamespacedKey fragmentKey;
     private final ItemStack fragment;
 
     private final CostExperiencePoints experienceCost;
     private final CostItemDamage damageCost;
-
     private final boolean singleUse;
 
     // Configuration values for Bedrock Fragments
     private final boolean fragmentsEnabled;
-    private final Material fragmentType;
     private final double dropChance;
 
     /**
      * Create a Bedrock Fragment.
      *
+     * @param key NamespacedKey for identifying fragments.
      * @param mat Material type of fragment.
      * @return A Bedrock fragment.
      */
-    private static ItemStack createFragment(Material mat) {
+    private static ItemStack createFragment(NamespacedKey key, Material mat) {
         ItemStack fragment = new ItemStack(mat);
 
         ItemMeta meta = fragment.getItemMeta();
+
         meta.displayName(FRAGMENT_NAME);
         meta.setDamageResistant(DamageTypeTags.IS_FIRE);
+        meta.getPersistentDataContainer()
+            .set(key, PersistentDataType.BOOLEAN, true);
+
         fragment.setItemMeta(meta);
 
         return fragment;
@@ -139,19 +146,19 @@ public class SurpassingEnhancement implements ActiveEnhancement {
             fragmentConfig = new YamlConfiguration();
 
         this.fragmentsEnabled = fragmentConfig.getBoolean("enabled", true);
+        this.fragmentKey = new NamespacedKey(plugin, "is_fragment");
 
         Material type = Material.getMaterial(fragmentConfig
             .getString("material", "ECHO_SHARD"));
         if (type == null || type == Material.AIR)
             type = Material.ECHO_SHARD;
 
-        this.fragmentType = type;
-        this.fragment = createFragment(fragmentType);
+        this.fragment = createFragment(fragmentKey, type);
 
         BlockableAction[] a = {};
         this.eventBlocker = new ItemEventBlocker(plugin,
             item -> isFragment(item),
-            BlockableAction.getValidActions(this.fragmentType).toArray(a));
+            BlockableAction.getValidActions(type).toArray(a));
 
         double chance = fragmentConfig.getDouble("drop_chance", 0.6);
         if (chance <= 0)
@@ -214,7 +221,13 @@ public class SurpassingEnhancement implements ActiveEnhancement {
      * @return Whether it is a Fragment.
      */
     public boolean isFragment(ItemStack item) {
-        return item.isSimilar(fragment);
+        ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(fragmentKey))
+            return true;
+
+        return item.getType() == fragment.getType()
+            && Component.EQUALS.test(meta.displayName(),
+                fragment.getItemMeta().displayName());
     }
 
     public String name() {
