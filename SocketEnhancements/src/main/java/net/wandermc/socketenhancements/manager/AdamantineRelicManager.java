@@ -36,6 +36,7 @@ import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapelessRecipe;
 import org.bukkit.inventory.SmithingTransformRecipe;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.tag.DamageTypeTags;
@@ -87,15 +88,18 @@ public class AdamantineRelicManager implements Listener {
     /**
      * Create an Adamantine Relic.
      *
+     * @param key NamespacedKey identifying Adamantine Relics.
      * @param mat Material type of Adamantine Relics.
      * @return An Adamantine Relic ItemStack.
      */
-    private static ItemStack createRelic(Material mat) {
+    private static ItemStack createRelic(NamespacedKey key, Material mat) {
         ItemStack relic = new ItemStack(mat);
 
         ItemMeta meta = relic.getItemMeta();
         meta.displayName(RELIC_NAME);
         meta.setDamageResistant(DamageTypeTags.IS_FIRE);
+        meta.getPersistentDataContainer()
+            .set(key, PersistentDataType.BOOLEAN, true);
         relic.setItemMeta(meta);
 
         return relic;
@@ -108,6 +112,7 @@ public class AdamantineRelicManager implements Listener {
     private final ReboundEnhancement reboundEnhancement;
     private final SurpassingEnhancement surpassingEnhancement;
 
+    private final NamespacedKey relicKey;
     private final ItemStack relic;
 
     private final double membraneDropChance;
@@ -134,16 +139,18 @@ public class AdamantineRelicManager implements Listener {
         this.reboundEnhancement = rebound;
         this.surpassingEnhancement = surpassing;
 
+        this.relicKey = new NamespacedKey(plugin, "is_relic");
+
         Material type = Material.getMaterial(config.getString("material",
             "NETHER_STAR"));
         if (type == null || type == Material.AIR)
             type = Material.NETHER_STAR;
 
-        this.relic = createRelic(type);
+        this.relic = createRelic(this.relicKey, type);
 
         BlockableAction[] a = {};
         this.eventBlocker = new ItemEventBlocker(plugin,
-            item -> item.isSimilar(this.relic),
+            item -> isRelic(item),
             BlockableAction.getValidActions(type).toArray(a));
 
         registerRecipes(this.relic, config.getBoolean("craftable", true));
@@ -218,9 +225,9 @@ public class AdamantineRelicManager implements Listener {
 
         SmithingTransformRecipe upgradeRecipe = new SmithingTransformRecipe(
             new NamespacedKey(plugin, "adamantine_relic_upgrade"),
-            new ItemStack(Material.STONE, 1), RecipeChoice.empty(),
+            new ItemStack(Material.STONE), RecipeChoice.empty(),
             new RecipeChoice.MaterialChoice(Tag.ITEMS_ENCHANTABLE_DURABILITY),
-            new RecipeChoice.ExactChoice(relic));
+            new RecipeChoice.MaterialChoice(relic.getType()));
 
         plugin.getServer().addRecipe(upgradeRecipe);
     }
@@ -275,8 +282,14 @@ public class AdamantineRelicManager implements Listener {
         ItemStack equipment = event.getInventory().getInputEquipment();
         ItemStack upgrade = event.getInventory().getInputMineral();
 
-        if (equipment != null && upgrade != null &&
-            upgrade.isSimilar(relic)) {
+        // Don't allow items with same type as relics to be used as relics
+        if (upgrade != null && upgrade.getType() == relic.getType()
+            && !isRelic(upgrade)) {
+            event.setResult(new ItemStack(Material.AIR));
+            return;
+        }
+
+        if (equipment != null && upgrade != null && isRelic(upgrade)) {
             ItemStack result = equipment.clone();
 
             ItemMeta meta = result.getItemMeta();
@@ -308,5 +321,21 @@ public class AdamantineRelicManager implements Listener {
                     event.getEntity().getLocation(), CHARGED_MEMBRANE);
             }
         }
+    }
+
+    /**
+     * Whether `item` is an Adamantine Relic.
+     *
+     * @param item The item to check.
+     * @return Whether it is a relic.
+     */
+    private boolean isRelic(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(relicKey))
+            return true;
+
+        return item.getType() == relic.getType()
+            && Component.EQUALS.test(meta.displayName(),
+                relic.getItemMeta().displayName());
     }
 }
