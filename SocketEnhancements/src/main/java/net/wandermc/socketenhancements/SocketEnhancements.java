@@ -199,7 +199,8 @@ public class SocketEnhancements extends JavaPlugin implements Listener {
         ConfigurationSection reboundConfig = nsConfig(config
             .getConfigurationSection("rebound"));
         if (reboundConfig.getBoolean("enabled", true)) {
-            rebound = new ReboundEnhancement(enhancedItemForge, reboundConfig);
+            rebound = new ReboundEnhancement(this, enhancedItemForge,
+                reboundConfig);
             enhancementManager.register(rebound);
         }
 

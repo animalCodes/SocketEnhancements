@@ -18,6 +18,7 @@
 package net.wandermc.socketenhancements.enhancement;
 
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -29,12 +30,15 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 import static io.papermc.paper.tag.BaseTag.ITEMS_FOOT_ARMOR;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
@@ -50,12 +54,16 @@ import static net.wandermc.socketenhancements.util.Dice.roll;
  * Launches player upwards via a wind charge if they take lava or void damage
  * and cancels damage.
  *
- * Costs experience points (configurable)
+ * Costs experience points (configurable).
  */
 public class ReboundEnhancement implements ActiveEnhancement {
     private static final TextComponent socketMessage = (TextComponent)
         MiniMessage.miniMessage()
         .deserialize("<!italic><white><<dark_purple>Rebound<white>>");
+
+    private static final TextComponent ESSENCE_NAME = (TextComponent)
+        MiniMessage.miniMessage().deserialize(
+            "<!italic><aqua>Void Essence");
 
     // Applied when the enhancement is activated, primarily to avoid spawning
     // multiple wind charges when, say, the player comes into contact with
@@ -63,34 +71,36 @@ public class ReboundEnhancement implements ActiveEnhancement {
     private static final PotionEffect slowFallPotion = new PotionEffect(
         PotionEffectType.SLOW_FALLING, 5, 1, false, false, false);
 
-    private static final TextComponent ESSENCE_NAME = (TextComponent)
-        MiniMessage.miniMessage().deserialize(
-            "<!italic><aqua>Void Essence");
-
     /**
      * Create a Void Essence item.
      *
+     * @param key The NamespacedKey identifying essence items.
      * @param mat Material type of the item.
      * @return Some essence.
      */
-    private static ItemStack createEssence(Material mat) {
+    private static ItemStack createEssence(NamespacedKey key, Material mat) {
         ItemStack essence = new ItemStack(mat);
 
         ItemMeta meta = essence.getItemMeta();
+
         meta.displayName(ESSENCE_NAME);
+        meta.getPersistentDataContainer()
+            .set(key, PersistentDataType.BOOLEAN, true);
+
         essence.setItemMeta(meta);
 
         return essence;
     }
 
+    private final EnhancedItemForge forge;
+
+    private final CostExperiencePoints cost;
+
+    private final NamespacedKey essenceKey;
     private final ItemStack essence;
 
     private final boolean essenceEnabled;
     private final double essenceDropChance;
-
-    private final EnhancedItemForge forge;
-
-    private final CostExperiencePoints cost;
 
     /**
      * Create a ReboundEnhancement.
@@ -102,11 +112,12 @@ public class ReboundEnhancement implements ActiveEnhancement {
      *   material: "SCULK_VEIN"
      *   drop_chance: 0.2
      *
+     * @param plugin The plugin this is running under.
      * @param forge The current EnhancedItemForge.
      * @param config Configuration options.
      */
-    public ReboundEnhancement(EnhancedItemForge forge, ConfigurationSection
-        config) {
+    public ReboundEnhancement(JavaPlugin plugin, EnhancedItemForge forge,
+        ConfigurationSection config) {
         this.forge = forge;
 
         this.cost = new CostExperiencePoints(config.getInt("cost_amount", 8));
@@ -118,12 +129,14 @@ public class ReboundEnhancement implements ActiveEnhancement {
 
         this.essenceEnabled = essenceConfig.getBoolean("enabled", true);
 
+        this.essenceKey = new NamespacedKey(plugin, "is_essence");
+
         Material essenceType = Material.getMaterial(essenceConfig
             .getString("material", "SCULK_VEIN"));
         if (essenceType == null || essenceType == Material.AIR)
             essenceType = Material.SCULK_VEIN;
 
-        this.essence = createEssence(essenceType);
+        this.essence = createEssence(this.essenceKey, essenceType);
 
         double dropChance = essenceConfig.getDouble("drop_chance", 0.2);
         if (dropChance <= 0)
@@ -192,7 +205,13 @@ public class ReboundEnhancement implements ActiveEnhancement {
      * @return Whether it is Essence.
      */
     public boolean isEssence(ItemStack item) {
-        return item.isSimilar(essence);
+        ItemMeta meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(essenceKey))
+            return true;
+
+        return item.getType() == essence.getType()
+            && Component.EQUALS.test(meta.displayName(),
+                essence.getItemMeta().displayName());
     }
 
     public String name() {
