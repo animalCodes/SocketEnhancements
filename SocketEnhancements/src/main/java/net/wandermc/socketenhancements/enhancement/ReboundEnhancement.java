@@ -45,6 +45,8 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.wandermc.socketenhancements.item.EnhancedItemForge.EnhancedItem;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
 import net.wandermc.socketenhancements.util.cost.CostExperiencePoints;
+import net.wandermc.socketenhancements.util.event.BlockableAction;
+import net.wandermc.socketenhancements.util.event.ItemEventBlocker;
 
 import static net.wandermc.socketenhancements.util.Dice.roll;
 
@@ -93,6 +95,7 @@ public class ReboundEnhancement implements ActiveEnhancement {
     }
 
     private final EnhancedItemForge forge;
+    private final ItemEventBlocker eventBlocker;
 
     private final CostExperiencePoints cost;
 
@@ -137,6 +140,11 @@ public class ReboundEnhancement implements ActiveEnhancement {
             essenceType = Material.SCULK_VEIN;
 
         this.essence = createEssence(this.essenceKey, essenceType);
+
+        BlockableAction[] a = {};
+        this.eventBlocker = new ItemEventBlocker(plugin,
+            item -> isEssence(item),
+            BlockableAction.getValidActions(essenceType).toArray(a));
 
         double dropChance = essenceConfig.getDouble("drop_chance", 0.2);
         if (dropChance <= 0)
