@@ -70,8 +70,8 @@ public class ReboundEnhancement implements ActiveEnhancement {
     // Applied when the enhancement is activated, primarily to avoid spawning
     // multiple wind charges when, say, the player comes into contact with
     // multiple lava blocks at once.
-    private static final PotionEffect slowFallPotion = new PotionEffect(
-        PotionEffectType.SLOW_FALLING, 5, 1, false, false, false);
+    private static final PotionEffect potion = new PotionEffect(
+        PotionEffectType.LEVITATION, 10, 1, false, false, false);
 
     /**
      * Create a Void Essence item.
@@ -160,8 +160,7 @@ public class ReboundEnhancement implements ActiveEnhancement {
             return;
 
         if (context.getEntity() instanceof Player player) {
-            if (!cost.met(player) || player.getPotionEffect(
-                PotionEffectType.SLOW_FALLING) != null)
+            if (!cost.met(player))
                 return;
 
             ItemStack boots = player.getInventory().getBoots();
@@ -174,26 +173,29 @@ public class ReboundEnhancement implements ActiveEnhancement {
             if (player.getFireTicks() > 0)
                 player.setFireTicks(0);
 
-            // Prevent activating the enhancement multiple times in the same
-            // instant
-            player.addPotionEffect(slowFallPotion);
+            // Only boost player once per 'rebound'.
+            if (player.getPotionEffect(potion.getType()) == null) {
+                player.addPotionEffect(potion);
 
-            // Reset player's downwards velocity
-            // Otherwise, if they are falling too fast this will be ineffective
-            player.setVelocity(new Vector(player.getVelocity().getX(), 0,
-                player.getVelocity().getZ()));
+                // Reset player's downwards velocity. Otherwise, if they are
+                // falling too fast this will be ineffective
+                player.setVelocity(new Vector(player.getVelocity().getX(), 0,
+                    player.getVelocity().getZ()));
 
-            AbstractWindCharge windCharge = (AbstractWindCharge)
-                player.getWorld().spawnEntity(player.getLocation(),
-                    EntityType.BREEZE_WIND_CHARGE);
+                AbstractWindCharge windCharge = (AbstractWindCharge)
+                    player.getWorld().spawnEntity(player.getLocation(),
+                        EntityType.BREEZE_WIND_CHARGE);
 
-            windCharge.explode();
+                windCharge.explode();
 
-            if (context.getCause() == DamageCause.VOID &&
-                essenceEnabled && roll(essenceDropChance))
-                player.give(essence);
+                // Possibly give player some void essence
+                if (context.getCause() == DamageCause.VOID && essenceEnabled &&
+                    roll(essenceDropChance))
+                    player.give(essence);
 
-            cost.take(player);
+                cost.take(player);
+            }
+
         }
     }
 
