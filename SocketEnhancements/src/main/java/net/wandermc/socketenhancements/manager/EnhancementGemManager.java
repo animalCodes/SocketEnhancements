@@ -15,7 +15,7 @@
  *    You should have received a copy of the GNU General Public License
  *    along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package net.wandermc.socketenhancements.enhancement;
+package net.wandermc.socketenhancements.manager;
 
 import java.util.ArrayList;
 import java.util.logging.Level;
@@ -45,6 +45,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 
+import net.wandermc.socketenhancements.enhancement.EmptySocket;
+import net.wandermc.socketenhancements.enhancement.Enhancement;
 import net.wandermc.socketenhancements.item.EnhancedItemForge.EnhancedItem;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
 import net.wandermc.socketenhancements.util.event.BlockableAction;
