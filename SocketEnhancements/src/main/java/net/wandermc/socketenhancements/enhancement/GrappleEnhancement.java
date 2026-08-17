@@ -30,6 +30,8 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 
 import net.wandermc.socketenhancements.item.EnhancedItemForge.EnhancedItem;
 import net.wandermc.socketenhancements.item.EnhancedItemForge;
+import net.wandermc.socketenhancements.util.cost.Cost;
+import net.wandermc.socketenhancements.util.cost.CostExperiencePoints;
 import net.wandermc.socketenhancements.util.cost.CostItemDamage;
 
 /**
@@ -43,14 +45,17 @@ public class GrappleEnhancement implements ActiveEnhancement {
         MiniMessage.miniMessage()
         .deserialize("<!italic><white><<gold>Grapple<white>>");
 
-    private final CostItemDamage cost;
-
     private final EnhancedItemForge forge;
+
+    private final Cost cost;
+
+    private final boolean costExperience;
 
     /**
      * Create a GrappleEnhancement.
      *
      * `config` defaults:
+     * cost_xp: false
      * cost_amount: 2
      *
      * @param forge The current EnhancedItemForge.
@@ -60,7 +65,15 @@ public class GrappleEnhancement implements ActiveEnhancement {
         config) {
         this.forge = forge;
 
-        this.cost = new CostItemDamage(config.getInt("cost_amount", 2), true);
+        if (config.getBoolean("cost_xp", false)) {
+            this.costExperience = true;
+            this.cost = new CostExperiencePoints(config.getInt("cost_amount",
+                2));
+        } else {
+            this.costExperience = false;
+            this.cost = new CostItemDamage(config.getInt("cost_amount", 2),
+                true);
+        }
     }
 
     @EventHandler(ignoreCancelled=true)
@@ -74,6 +87,14 @@ public class GrappleEnhancement implements ActiveEnhancement {
 
         if (rod.isEmpty() || !forge.has(rod, this))
             return;
+
+        if (costExperience) {
+            if (!cost.met(context.getPlayer()))
+                return;
+        } else {
+            if (!cost.met(rod))
+                return;
+        }
 
         Vector velocity = context.getHook().getLocation()
             .subtract(context.getPlayer().getLocation()).toVector();
@@ -91,6 +112,11 @@ public class GrappleEnhancement implements ActiveEnhancement {
         velocity.setZ(velocity.getZ() / 4);
 
         context.getPlayer().setVelocity(velocity);
+
+        if (costExperience)
+            cost.take(context.getPlayer());
+        else
+            cost.take(rod);
     }
 
     public String name() {

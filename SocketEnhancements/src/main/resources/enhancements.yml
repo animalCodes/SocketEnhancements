@@ -172,7 +172,9 @@ enhancements:
 
   grapple:
     enabled: true
-    # Amount to damage rod by on use.
+    # Whether to cost experience points. If false costs item damage.
+    cost_xp: false
+    # Amount to damage rod by or number of experience points to take on use.
     cost_amount: 2
 
   beheading:
