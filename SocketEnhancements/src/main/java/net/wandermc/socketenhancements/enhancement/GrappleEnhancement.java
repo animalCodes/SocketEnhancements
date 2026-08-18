@@ -88,6 +88,13 @@ public class GrappleEnhancement implements ActiveEnhancement {
         if (rod.isEmpty() || !forge.has(rod, this))
             return;
 
+        // Hook must be resting on a block
+        // (Block below hook must be collidable, so technically must not be
+        // 'resting' on a block).
+        if (!context.getHook().getLocation().getBlock().getRelative(0, -1, 0)
+            .isCollidable())
+            return;
+
         if (costExperience) {
             if (!cost.met(context.getPlayer()))
                 return;
@@ -98,11 +105,6 @@ public class GrappleEnhancement implements ActiveEnhancement {
 
         Vector velocity = context.getHook().getLocation()
             .subtract(context.getPlayer().getLocation()).toVector();
-
-        // The following numbers are the result of testing and seem to work
-        // quite well.
-        // On rare occasions the enhancement will not modify the player's
-        // velocity. I am so far unable to figure out why.
 
         velocity.setY((velocity.getY() * 0.2) + 0.5);
         if (velocity.getY() <= 0)
