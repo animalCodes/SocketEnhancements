@@ -83,7 +83,7 @@ public class ScorchingEnhancement implements ActiveEnhancement {
             this.knockbackStrength = 1.5;
 
         this.effect = new PotionEffect(PotionEffectType.FIRE_RESISTANCE,
-            (int)(this.fireTicks * 1.5), 1);
+            (int)(this.fireTicks * 1.5), 1, false, false, false);
     }
 
     @EventHandler(ignoreCancelled=true)

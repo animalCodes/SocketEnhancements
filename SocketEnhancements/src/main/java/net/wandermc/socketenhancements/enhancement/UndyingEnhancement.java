@@ -122,8 +122,7 @@ public class UndyingEnhancement implements ActiveEnhancement {
 
     @EventHandler(ignoreCancelled=true)
     public void run(EntityDamageEvent context) {
-        if (context.getCause() == EntityDamageEvent.DamageCause.KILL ||
-            context.getCause() == EntityDamageEvent.DamageCause.VOID)
+        if (context.getCause() == EntityDamageEvent.DamageCause.KILL)
             return;
 
         if (context.getEntity() instanceof LivingEntity entity) {
