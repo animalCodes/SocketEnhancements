@@ -53,24 +53,26 @@ public class CostItemDamage implements Cost<ItemStack> {
         if (item.isEmpty())
             return false;
 
-        if (item.getItemMeta() instanceof Damageable damageable) {
-            return item.getType().getMaxDurability() - damageable.getDamage() >
-                damage;
-        } else if (allowUnbreakable) {
+        if (item.getItemMeta().isUnbreakable() && allowUnbreakable)
             return true;
-        }
+
+        if (item.getItemMeta() instanceof Damageable damageable)
+            return item.getType().getMaxDurability() - damageable.getDamage()
+                > damage;
 
         return false;
     }
 
     /**
      * Damage `item` by given amount.
+     * Will not try to damage items that cannot be damaged.
      *
      * @param item The item to damage.
      */
     public void take(ItemStack item) {
-        Damageable damageable = (Damageable)item.getItemMeta();
-        damageable.setDamage(damageable.getDamage() + damage);
-        item.setItemMeta(damageable);
+        if (item.getItemMeta() instanceof Damageable damageable) {
+            damageable.setDamage(damageable.getDamage() + damage);
+            item.setItemMeta(damageable);
+        }
     }
 }

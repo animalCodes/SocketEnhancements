@@ -79,7 +79,7 @@ public class BoostEnhancement implements ActiveEnhancement {
         if (damage < 0)
             damage = 8;
 
-        this.cost = new CostItemDamage(damage, false);
+        this.cost = new CostItemDamage(damage, true);
 
         this.flightDuration = config.getInt("duration", 2);
         if (this.flightDuration < 0)
