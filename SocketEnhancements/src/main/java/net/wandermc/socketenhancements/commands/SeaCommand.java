@@ -169,7 +169,7 @@ public class SeaCommand implements TabExecutor {
 
         if (args.length == 1) {
             suggestions.add("bind");
-            suggestions.add("add(socket)");
+            suggestions.add("addsocket");
             suggestions.add("remove");
             suggestions.add("replace");
             suggestions.add("help");
@@ -329,7 +329,7 @@ public class SeaCommand implements TabExecutor {
     }
 
     /**
-     * Attempt to bind enhancement to item, notifying sender of any issues.
+     * Try to bind `enhancement` to `item`, notifying `sender` of any issues.
      * If no empty sockets are available and the item hasn't reached its socket
      * limit, one will be added.
      *
