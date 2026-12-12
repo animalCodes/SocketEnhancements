@@ -223,8 +223,11 @@ public class OrbOfBindingManager implements Listener {
         if (orbs < 1 || itemToUpgrade == null)
             return;
 
-        if (itemToUpgrade.socketLimit() + bonusSockets
-            >= itemToUpgrade.sockets() + orbs) {
+        // Confirm adding sockets will not push item over socket limit + bonus
+        // sockets, do NOT add any sockets to an item with a socket limit < 1.
+        if ((itemToUpgrade.socketLimit() > 0) &&
+            itemToUpgrade.socketLimit() + bonusSockets
+                >= itemToUpgrade.sockets() + orbs) {
             itemToUpgrade.addSockets(orbs);
             event.getInventory().setResult(itemToUpgrade.update());
         } else {
@@ -248,6 +251,6 @@ public class OrbOfBindingManager implements Listener {
 
         return item.getType() == orbOfBinding.getType()
             && Component.EQUALS.test(meta.displayName(),
-                orbOfBinding.getItemMeta() .displayName());
+                orbOfBinding.getItemMeta().displayName());
     }
 }
