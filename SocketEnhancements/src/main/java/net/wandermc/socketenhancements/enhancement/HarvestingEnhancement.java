@@ -17,6 +17,7 @@
  */
 package net.wandermc.socketenhancements.enhancement;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
@@ -24,8 +25,10 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.PluginManager;
 
 import static io.papermc.paper.tag.BaseTag.ITEMS_HOES;
 
@@ -47,6 +50,7 @@ public class HarvestingEnhancement implements ActiveEnhancement {
         MiniMessage.miniMessage()
         .deserialize("<!italic><white><<dark_green>Harvesting<white>>");
 
+    private final PluginManager pluginManager = Bukkit.getPluginManager();
     private final EnhancedItemForge forge;
 
     private final CostExperiencePoints cost;
@@ -88,6 +92,15 @@ public class HarvestingEnhancement implements ActiveEnhancement {
 
             // Only continue if crop is fully grown
             if (data.getAge() < data.getMaximumAge())
+                return;
+
+            BlockBreakEvent event = new BlockBreakEvent(crop, player);
+            pluginManager.callEvent(event);
+
+            // Respect region-protection plugins, don't break blocks
+            // outside of the world border.
+            if (event.isCancelled() || !crop.getWorld().getWorldBorder()
+                .isInside(crop.getLocation()))
                 return;
 
             crop.breakNaturally(hoe);
